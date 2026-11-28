@@ -147,7 +147,8 @@ private struct TimerHeader: View {
                 .accessibilityLabel(app.ledger.active == nil ? "Start Timer" : "Stop Timer")
                 .help(app.ledger.active == nil ? "Start Timer" : "Stop Timer")
         }
-        .padding(12)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 22)
         .background {
             RoundedRectangle(cornerRadius: 12)
                 .fill(Color(nsColor: .controlBackgroundColor))
@@ -285,6 +286,7 @@ private struct SummaryRow: View {
         }
             .contentShape(Rectangle())
         }
+        .padding(.top, dayLabel == nil ? 0 : 12)
     }
 }
 
@@ -352,7 +354,7 @@ struct JournalView: View {
                     .disabled(model.sheet != nil)
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 8)
+                .padding(.bottom, 16)
                 if let detail = model.detail {
                     detailView(detail)
                 } else {

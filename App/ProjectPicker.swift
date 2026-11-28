@@ -72,7 +72,7 @@ struct ProjectPicker: View {
                                         .background {
                                             if index == model.selection {
                                                 RoundedRectangle(cornerRadius: 6)
-                                                    .fill(Color(nsColor: .selectedContentBackgroundColor).opacity(0.22))
+                                                    .fill(Color.primary.opacity(0.09))
                                             }
                                         }
                                         .contentShape(Rectangle())
@@ -111,6 +111,7 @@ private struct ProjectField: NSViewRepresentable {
         field.placeholderString = "Find or create a project"
         field.setAccessibilityLabel("Find or create a project")
         field.controlSize = .regular
+        field.focusRingType = .none
         field.lineBreakMode = .byClipping
         field.usesSingleLineMode = true
         field.delegate = context.coordinator
