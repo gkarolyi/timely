@@ -19,7 +19,7 @@ struct Timely {
 }
 
 @MainActor
-final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSToolbarDelegate {
+final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let app = AppModel()
     private lazy var journal = JournalModel(app: app)
     private var statusItem: NSStatusItem?
@@ -29,8 +29,6 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
     private var observations = Set<AnyCancellable>()
     private var ready = false
     private var pendingURLs: [URL] = []
-    private let toolbarID = NSToolbarItem.Identifier("SummaryView")
-    private weak var viewSelector: NSSegmentedControl?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -43,12 +41,6 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
         item.button?.action = #selector(togglePicker)
         statusItem = item
         app.$ledger.sink { [weak self] ledger in self?.updateStatus(for: ledger) }.store(in: &observations)
-        journal.$mode.sink { [weak self] mode in
-            self?.viewSelector?.selectedSegment = mode == .byDay ? 0 : 1
-        }.store(in: &observations)
-        journal.$sheet.sink { [weak self] sheet in
-            self?.viewSelector?.isEnabled = sheet == nil
-        }.store(in: &observations)
         let timer = Timer(timeInterval: 1, target: self, selector: #selector(updateClock(_:)), userInfo: nil, repeats: true)
         timer.tolerance = 0.1
         RunLoop.main.add(timer, forMode: .common)
@@ -161,38 +153,12 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
             window.setContentSize(NSSize(width: 540, height: 370))
             window.center()
             window.setFrameAutosaveName("TimelyJournal")
-            let toolbar = NSToolbar(identifier: "TimelyJournalToolbar")
-            toolbar.delegate = self
-            toolbar.allowsUserCustomization = false
-            toolbar.displayMode = .iconOnly
-            window.toolbar = toolbar
-            window.toolbarStyle = .unifiedCompact
             journalWindow = window
         }
         NSApp.activate()
         journalWindow?.makeKeyAndOrderFront(nil)
     }
 
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, toolbarID] }
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
-
-    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
-                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        guard identifier == toolbarID else { return nil }
-        let control = NSSegmentedControl(labels: JournalModel.Mode.allCases.map(\.rawValue), trackingMode: .selectOne,
-                                         target: self, action: #selector(selectMode(_:)))
-        control.setAccessibilityLabel("Journal view")
-        control.selectedSegment = journal.mode == .byDay ? 0 : 1
-        control.isEnabled = journal.sheet == nil
-        viewSelector = control
-        let item = NSToolbarItem(itemIdentifier: identifier)
-        item.label = "Journal View"
-        item.view = control
-        item.autovalidates = false
-        return item
-    }
-
-    @objc private func selectMode(_ control: NSSegmentedControl) { select(control.selectedSegment == 0 ? .byDay : .allTime) }
     @objc private func byDay() { select(.byDay) }
     @objc private func allTime() { select(.allTime) }
     private func select(_ mode: JournalModel.Mode) { openJournal(); journal.setMode(mode) }

@@ -30,10 +30,15 @@ struct ProjectPicker: View {
                     }
                     Button("Stop") { model.run(.stop) }
                 }
+                .padding(12)
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
             } else {
                 Label("Not tracking", systemImage: "stopwatch")
                     .font(.headline)
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
             }
             ProjectField(model: model)
                 .frame(height: 24)
@@ -42,7 +47,7 @@ struct ProjectPicker: View {
             }
             if !choices.isEmpty {
                 if model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(app.ledger.active == nil ? "Recent Projects" : "Actions and Recent Projects")
+                    Text("Recent Projects")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -84,8 +89,10 @@ struct ProjectPicker: View {
             }
             if let openJournal {
                 Divider()
-                Button("Open Journal", action: openJournal)
-                    .buttonStyle(.link)
+                Button(action: openJournal) {
+                    Label("Open Timely", systemImage: "macwindow")
+                        .frame(maxWidth: .infinity)
+                }
             }
         }
         .padding(12)

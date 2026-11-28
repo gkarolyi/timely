@@ -54,6 +54,15 @@ final class JournalModel: ObservableObject {
         sessionSelection = sessions.first?.id
     }
 
+    func editSummary(_ id: Summary.ID) {
+        let matches = app.ledger.completedSessions(for: id, calendar: calendar)
+        if matches.count == 1, let session = matches.first {
+            sheet = .edit(session)
+        } else {
+            open(id)
+        }
+    }
+
     func back() {
         if let detail { summarySelection = detail }
         detail = nil
@@ -327,7 +336,23 @@ struct JournalView: View {
                 ContentUnavailableView("Data Unavailable", systemImage: "exclamationmark.triangle", description: Text(error.localizedDescription))
             } else {
                 TimerHeader(app: app)
-                Divider()
+                HStack {
+                    Spacer()
+                    Picker("Journal view", selection: Binding(
+                        get: { model.mode },
+                        set: { model.setMode($0) }
+                    )) {
+                        ForEach(JournalModel.Mode.allCases, id: \.self) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 190)
+                    .disabled(model.sheet != nil)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
                 if let detail = model.detail {
                     detailView(detail)
                 } else {
@@ -370,7 +395,7 @@ struct JournalView: View {
                                 dayLabel: row.id == groups[day]?.first?.id ? day : nil,
                                 dayTotal: (groups[day] ?? []).reduce(0) { $0 + $1.duration },
                                 showsTimeline: true,
-                                open: { model.open(row.id) }
+                                open: { model.editSummary(row.id) }
                             )
                             .tag(row.id)
                         }
@@ -378,7 +403,7 @@ struct JournalView: View {
                 }
             } else {
                 ForEach(rows) { row in
-                    SummaryRow(row: row, open: { model.open(row.id) })
+                    SummaryRow(row: row, open: { model.editSummary(row.id) })
                         .tag(row.id)
                 }
             }

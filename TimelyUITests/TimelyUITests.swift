@@ -40,9 +40,16 @@ final class TimelyUITests: XCTestCase {
         add(running)
         window.buttons["Stop Timer"].click()
         XCTAssertTrue(window.buttons["Start Timer"].waitForExistence(timeout: 5))
-        app.typeKey("1", modifierFlags: .command)
+        let allTime = window.radioButtons["All Time"]
+        XCTAssertTrue(allTime.waitForExistence(timeout: 5))
+        allTime.click()
+        XCTAssertTrue(window.staticTexts["Project Totals"].waitForExistence(timeout: 5))
+        window.radioButtons["By Day"].click()
         XCTAssertTrue(window.staticTexts["Journal"].waitForExistence(timeout: 5))
         XCTAssertTrue(window.staticTexts["UI Test Project"].waitForExistence(timeout: 5))
+        window.buttons["View and edit sessions for UI Test Project"].click()
+        XCTAssertTrue(window.staticTexts["Edit Session"].waitForExistence(timeout: 5))
+        window.buttons["Cancel"].click()
         app.activate()
         let attachment = XCTAttachment(screenshot: window.screenshot())
         attachment.name = "Timely By Day"
@@ -66,9 +73,11 @@ final class TimelyUITests: XCTestCase {
             throw XCTSkip("No journal summaries are available.")
         }
         editSummary.click()
-        let editSession = window.buttons["Edit session"].firstMatch
-        XCTAssertTrue(editSession.waitForExistence(timeout: 5))
-        editSession.click()
+        if !window.staticTexts["Edit Session"].waitForExistence(timeout: 2) {
+            let editSession = window.buttons["Edit session"].firstMatch
+            XCTAssertTrue(editSession.waitForExistence(timeout: 5))
+            editSession.click()
+        }
         XCTAssertTrue(window.staticTexts["Edit Session"].waitForExistence(timeout: 5))
 
         let attachment = XCTAttachment(screenshot: window.screenshot())

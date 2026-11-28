@@ -35,8 +35,20 @@ struct SessionEditor: View {
                 Divider()
                     .gridCellColumns(2)
                     .padding(.vertical, 4)
-                GridRow { Text("Start"); DateTimeField(date: $start, label: "Start") }
-                GridRow { Text("Stop"); DateTimeField(date: $stop, label: "Stop") }
+                GridRow {
+                    Text("Start")
+                    HStack {
+                        DateTimeField(date: $start, label: "Start date", elements: .yearMonthDay)
+                        DateTimeField(date: $start, label: "Start time", elements: .hourMinuteSecond)
+                    }
+                }
+                GridRow {
+                    Text("Stop")
+                    HStack {
+                        DateTimeField(date: $stop, label: "Stop date", elements: .yearMonthDay)
+                        DateTimeField(date: $stop, label: "Stop time", elements: .hourMinuteSecond)
+                    }
+                }
                 Divider()
                     .gridCellColumns(2)
                     .padding(.vertical, 4)
@@ -75,13 +87,14 @@ struct SessionEditor: View {
 private struct DateTimeField: NSViewRepresentable {
     @Binding var date: Date
     let label: String
+    let elements: NSDatePicker.ElementFlags
 
     func makeCoordinator() -> Coordinator { Coordinator(date: $date) }
 
     func makeNSView(context: Context) -> NSDatePicker {
         let picker = NSDatePicker()
         picker.datePickerStyle = .textFieldAndStepper
-        picker.datePickerElements = [.yearMonthDay, .hourMinuteSecond]
+        picker.datePickerElements = elements
         picker.isContinuous = true
         picker.setAccessibilityLabel(label)
         picker.target = context.coordinator

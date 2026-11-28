@@ -46,8 +46,11 @@ final class PickerModel: ObservableObject {
         }
     }
 
-    @Published var query = "" { didSet { selection = 0 } }
+    @Published var query = "" { didSet { selection = defaultSelection } }
     @Published var selection = 0
+    private var defaultSelection: Int {
+        Ledger.trimmed(query).isEmpty && app.ledger.active != nil ? -1 : 0
+    }
     @Published var message: String?
     let app: AppModel
     var dismiss: () -> Void = {}
@@ -55,13 +58,13 @@ final class PickerModel: ObservableObject {
     init(app: AppModel, message: String?) {
         self.app = app
         self.message = message ?? app.loadError?.localizedDescription
+        self.selection = app.ledger.active == nil ? 0 : -1
     }
 
     var choices: [Choice] {
         let name = Ledger.trimmed(query)
         var choices: [Choice] = []
         if name.isEmpty {
-            if app.ledger.active != nil { choices.append(.stop) }
             var seen = Set<UUID>()
             let recentIDs = app.ledger.sessions.sorted { $0.start > $1.start }.compactMap { session -> UUID? in
                 guard session.projectID != app.ledger.active?.projectID, seen.insert(session.projectID).inserted else { return nil }
@@ -75,16 +78,19 @@ final class PickerModel: ObservableObject {
                 .filter { $0.id != app.ledger.active?.projectID }
                 .map { .project($0.id, $0.name) }
             if app.ledger.exactMatch(name) == nil { choices.append(.create(name)) }
-            if app.ledger.active != nil { choices.append(.stop) }
         }
         return choices
     }
 
     func move(_ delta: Int) {
-        selection = max(0, min(choices.count - 1, selection + delta))
+        selection = max(defaultSelection, min(choices.count - 1, selection + delta))
     }
 
     func confirm() {
+        if selection == -1, app.ledger.active != nil {
+            run(.stop)
+            return
+        }
         let options = choices
         if options.indices.contains(selection) { run(options[selection]) }
     }
