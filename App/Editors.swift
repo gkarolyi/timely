@@ -21,8 +21,12 @@ struct SessionEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Edit Session")
-                .font(.title2.weight(.semibold))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Edit Session")
+                    .font(.title2.weight(.semibold))
+                Text("Adjust the project and time for this session.")
+                    .foregroundStyle(.secondary)
+            }
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
                     Text("Project").frame(width: 70, alignment: .leading)
@@ -40,14 +44,14 @@ struct SessionEditor: View {
                 GridRow {
                     Text("Start")
                     HStack {
-                        DateTimeField(date: $start, label: "Start date", elements: .yearMonthDay)
+                        CalendarField(date: $start, label: "Start date")
                         DateTimeField(date: $start, label: "Start time", elements: .hourMinuteSecond)
                     }
                 }
                 GridRow {
-                    Text("Stop")
+                    Text("End")
                     HStack {
-                        DateTimeField(date: $stop, label: "Stop date", elements: .yearMonthDay)
+                        CalendarField(date: $stop, label: "End date")
                         DateTimeField(date: $stop, label: "Stop time", elements: .hourMinuteSecond)
                     }
                 }
@@ -83,6 +87,27 @@ struct SessionEditor: View {
         .padding(20)
         .frame(width: 460)
         .onExitCommand { dismiss() }
+    }
+}
+
+private struct CalendarField: View {
+    @Binding var date: Date
+    let label: String
+    @State private var isPresented = false
+
+    var body: some View {
+        Button {
+            isPresented = true
+        } label: {
+            Label(date.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
+        }
+        .accessibilityLabel(label)
+        .popover(isPresented: $isPresented) {
+            DatePicker(label, selection: $date, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+                .padding()
+        }
     }
 }
 

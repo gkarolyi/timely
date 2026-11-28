@@ -131,22 +131,25 @@ private struct TimerHeader: View {
                 if let active = app.ledger.active {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text(elapsedLabel(context.date.timeIntervalSince(active.start)))
-                            .font(.title2.monospacedDigit())
+                            .font(.system(size: 28, weight: .medium, design: .rounded).monospacedDigit())
                     }
                 } else {
                     Text("00:00:00")
-                        .font(.title2.monospacedDigit())
+                        .font(.system(size: 28, weight: .medium, design: .rounded).monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
+                Spacer(minLength: 8)
                 Button {
                     toggleTimer()
                 } label: {
                     Image(systemName: app.ledger.active == nil ? "play.fill" : "stop.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 32, height: 32)
                 }
                 .modifier(TimerActionStyle())
                 .buttonBorderShape(.circle)
                 .controlSize(.large)
-                .tint(app.ledger.active == nil ? .green : .red)
+                .tint(app.ledger.active == nil ? .gray : .red)
                 .accessibilityLabel(app.ledger.active == nil ? "Start Timer" : "Stop Timer")
                 .help(app.ledger.active == nil ? "Start Timer" : "Stop Timer")
         }
@@ -358,6 +361,7 @@ struct JournalView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .tint(.gray)
                     .labelsHidden()
                     .frame(width: 190)
                     .disabled(model.sheet != nil)
@@ -410,6 +414,7 @@ struct JournalView: View {
             }
         }
         .listStyle(.inset(alternatesRowBackgrounds: false))
+        .tint(.gray)
         .padding(.horizontal, 12)
         .contextMenu(forSelectionType: Summary.ID.self) { ids in
             if let id = ids.first, let project = app.ledger.project(id.projectID) {
@@ -453,6 +458,7 @@ struct JournalView: View {
                     .tag(session.id)
             }
             .listStyle(.inset(alternatesRowBackgrounds: false))
+            .tint(.gray)
             .padding(.horizontal, 12)
             .contextMenu(forSelectionType: UUID.self) { ids in
                 if let session = sessions.first(where: { ids.contains($0.id) }) {
