@@ -349,7 +349,9 @@ struct JournalView: View {
                     Spacer()
                     Picker("Journal view", selection: Binding(
                         get: { model.mode },
-                        set: { model.setMode($0) }
+                        set: { newMode in
+                            Task { @MainActor in model.setMode(newMode) }
+                        }
                     )) {
                         ForEach(JournalModel.Mode.allCases, id: \.self) { mode in
                             Text(mode.rawValue).tag(mode)
