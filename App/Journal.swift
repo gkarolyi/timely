@@ -144,6 +144,9 @@ private struct TimerHeader: View {
                     Image(systemName: app.ledger.active == nil ? "play.fill" : "stop.fill")
                 }
                 .modifier(TimerActionStyle())
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+                .tint(app.ledger.active == nil ? .green : .red)
                 .accessibilityLabel(app.ledger.active == nil ? "Start Timer" : "Stop Timer")
                 .help(app.ledger.active == nil ? "Start Timer" : "Stop Timer")
         }
