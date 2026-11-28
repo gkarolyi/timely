@@ -1,0 +1,63 @@
+name: Timely
+options:
+  minimumXcodeGenVersion: '2.42.0'
+  deploymentTarget:
+    macOS: '15.0'
+configFiles:
+  Debug: Config/Timely.xcconfig
+  Release: Config/Timely.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: '-'
+    DEVELOPMENT_TEAM: ''
+    ENABLE_HARDENED_RUNTIME: 'YES'
+    GENERATE_INFOPLIST_FILE: 'NO'
+packages:
+  TimelyCore:
+    path: .
+targets:
+  Timely:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    dependencies:
+      - package: TimelyCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TIMELY_BUNDLE_ID)
+    info:
+      path: Config/Generated/Timely-Info.plist
+      properties:
+        NSPrincipalClass: NSApplication
+        LSMultipleInstancesProhibited: true
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLName: $(TIMELY_BUNDLE_ID)
+            CFBundleURLSchemes: [interval]
+  TimelyUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - TimelyUITests
+    dependencies:
+      - target: Timely
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TIMELY_BUNDLE_ID).UITests
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_HARDENED_RUNTIME: NO
+        TEST_TARGET_NAME: Timely
+schemes:
+  Timely:
+    build:
+      targets:
+        Timely: all
+        TimelyUITests: [test]
+    test:
+      targets:
+        - TimelyUITests
+    run:
+      config: Debug

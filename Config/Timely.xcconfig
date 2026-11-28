@@ -1,0 +1,2 @@
+TIMELY_BUNDLE_ID = com.timelytracker.Timely
+#include? "Local.xcconfig"
