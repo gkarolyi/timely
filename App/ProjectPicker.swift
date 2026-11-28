@@ -68,10 +68,11 @@ struct ProjectPicker: View {
                                     }
                                         .frame(maxWidth: .infinity, minHeight: 25, alignment: .leading)
                                         .padding(.horizontal, 6)
-                                        .foregroundStyle(index == model.selection ? Color(nsColor: .alternateSelectedControlTextColor) : Color.primary)
+                                        .foregroundStyle(Color.primary)
                                         .background {
                                             if index == model.selection {
-                                                RoundedRectangle(cornerRadius: 4).fill(Color(nsColor: .alternateSelectedControlColor))
+                                                RoundedRectangle(cornerRadius: 6)
+                                                    .fill(Color(nsColor: .selectedContentBackgroundColor).opacity(0.22))
                                             }
                                         }
                                         .contentShape(Rectangle())
@@ -120,7 +121,7 @@ private struct ProjectField: NSViewRepresentable {
         if field.stringValue != model.query { field.stringValue = model.query }
     }
 
-    final class FocusedField: NSTextField {
+    final class FocusedField: NSSearchField {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
@@ -133,7 +134,7 @@ private struct ProjectField: NSViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSTextFieldDelegate {
+    final class Coordinator: NSObject, NSSearchFieldDelegate {
         let model: PickerModel
         init(model: PickerModel) { self.model = model }
 

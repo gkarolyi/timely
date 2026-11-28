@@ -29,7 +29,7 @@ final class TimelyUITests: XCTestCase {
         let window = app.windows["Timely"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         window.buttons["Start Timer"].click()
-        let search = app.textFields["Find or create a project"]
+        let search = app.searchFields["Find or create a project"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.typeText("UI Test Project\n")
         XCTAssertTrue(window.buttons["Stop Timer"].waitForExistence(timeout: 5))
