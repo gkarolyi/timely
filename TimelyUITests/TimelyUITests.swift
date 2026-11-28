@@ -49,7 +49,16 @@ final class TimelyUITests: XCTestCase {
         XCTAssertTrue(window.staticTexts["UI Test Project"].waitForExistence(timeout: 5))
         window.buttons["View and edit sessions for UI Test Project"].click()
         XCTAssertTrue(window.staticTexts["Edit Session"].waitForExistence(timeout: 5))
-        window.buttons["Cancel"].click()
+        let startPhrase = window.textFields["Start natural language date and time"]
+        XCTAssertTrue(startPhrase.waitForExistence(timeout: 5))
+        startPhrase.click()
+        startPhrase.typeText("tomorrow at 25:99")
+        XCTAssertFalse(window.buttons["Save"].isEnabled)
+        startPhrase.typeKey("a", modifierFlags: .command)
+        startPhrase.typeText("12:00am today")
+        XCTAssertTrue(window.buttons["Save"].isEnabled)
+        window.buttons["Save"].click()
+        XCTAssertFalse(window.staticTexts["Edit Session"].waitForExistence(timeout: 2))
         app.activate()
         let attachment = XCTAttachment(screenshot: window.screenshot())
         attachment.name = "Timely By Day"

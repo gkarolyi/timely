@@ -10,6 +10,8 @@ struct SessionEditor: View {
     @State private var start: Date
     @State private var stop: Date
     @State private var error: String?
+    @State private var startPhrase = ""
+    @State private var stopPhrase = ""
 
     init(app: AppModel, session: Session) {
         self.app = app
@@ -17,6 +19,17 @@ struct SessionEditor: View {
         _projectID = State(initialValue: session.projectID)
         _start = State(initialValue: session.start)
         _stop = State(initialValue: session.stop ?? session.start)
+    }
+
+    private var resolvedStart: Date? { NaturalSessionDate.resolve(startPhrase, relativeTo: start) }
+    private var resolvedStop: Date? { NaturalSessionDate.resolve(stopPhrase, relativeTo: stop) }
+    private var rangeIsInvalid: Bool {
+        guard let resolvedStart, let resolvedStop else { return false }
+        return resolvedStop < resolvedStart
+    }
+    private var durationLabel: String {
+        guard let resolvedStart, let resolvedStop, resolvedStop >= resolvedStart else { return "—" }
+        return elapsedLabel(resolvedStop.timeIntervalSince(resolvedStart))
     }
 
     var body: some View {
@@ -49,24 +62,32 @@ struct SessionEditor: View {
                     }
                 }
                 GridRow {
+                    Text("")
+                    NaturalDateEntry(label: "Start", text: $startPhrase, resolved: resolvedStart)
+                }
+                GridRow {
                     Text("End")
                     HStack {
                         CalendarField(date: $stop, label: "End date")
                         DateTimeField(date: $stop, label: "Stop time", elements: .hourMinuteSecond)
                     }
                 }
+                GridRow {
+                    Text("")
+                    NaturalDateEntry(label: "End", text: $stopPhrase, resolved: resolvedStop)
+                }
                 Divider()
                     .gridCellColumns(2)
                     .padding(.vertical, 4)
                 GridRow {
                     Text("Duration")
-                    Text(stop >= start ? elapsedLabel(stop.timeIntervalSince(start)) : "—")
+                    Text(durationLabel)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
             }
             .gridColumnAlignment(.leading)
-            if let message = stop < start ? TrackingError.invalidRange.localizedDescription : error {
+            if let message = rangeIsInvalid ? TrackingError.invalidRange.localizedDescription : error {
                 Text(message).foregroundStyle(.red)
             }
             HStack {
@@ -75,18 +96,86 @@ struct SessionEditor: View {
                 Button("Save") {
                     // End native date-field editing before reading the bound values.
                     guard NSApp.keyWindow?.makeFirstResponder(nil) != false else { return }
+                    guard let resolvedStart, let resolvedStop else { return }
                     do {
-                        try app.commit { try $0.edit(session.id, projectID: projectID, start: start, stop: stop) }
+                        try app.commit { try $0.edit(session.id, projectID: projectID, start: resolvedStart, stop: resolvedStop) }
                         dismiss()
                     } catch { self.error = error.localizedDescription }
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(stop < start)
+                .disabled(resolvedStart == nil || resolvedStop == nil || rangeIsInvalid)
             }
         }
         .padding(20)
         .frame(width: 460)
+        .onChange(of: start) { _, _ in startPhrase = "" }
+        .onChange(of: stop) { _, _ in stopPhrase = "" }
         .onExitCommand { dismiss() }
+    }
+}
+
+private enum NaturalSessionDate {
+    static func resolve(_ input: String, relativeTo original: Date) -> Date? {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return original }
+
+        let calendar = Calendar.current
+        if text.localizedCaseInsensitiveCompare("today") == .orderedSame ||
+            text.localizedCaseInsensitiveCompare("yesterday") == .orderedSame {
+            let offset = text.localizedCaseInsensitiveCompare("today") == .orderedSame ? 0 : -1
+            guard let day = calendar.date(byAdding: .day, value: offset, to: Date()) else { return nil }
+            return combining(day: day, time: original, calendar: calendar)
+        }
+
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return nil }
+        let range = NSRange(text.startIndex..., in: text)
+        let matches = detector.matches(in: text, range: range)
+        guard matches.count == 1, let match = matches.first, match.range == range,
+              match.duration == 0, let date = match.date else { return nil }
+
+        // Require an explicit time; date-only detector results can silently use noon.
+        let timePattern = #"(?i)(?:\b\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?\b|\b\d{1,2}\s*(?:a\.?m\.?|p\.?m\.?)\b)"#
+        guard text.range(of: timePattern, options: .regularExpression) != nil else { return nil }
+        let onlyTimePattern = #"(?i)^\d{1,2}(?:[:.]\d{2}(?::\d{2})?)?\s*(?:a\.?m\.?|p\.?m\.?)?$"#
+        if text.range(of: onlyTimePattern, options: .regularExpression) != nil {
+            return combining(day: original, time: date, calendar: calendar)
+        }
+        return date
+    }
+
+    private static func combining(day: Date, time: Date, calendar: Calendar) -> Date? {
+        let dayParts = calendar.dateComponents([.era, .year, .month, .day], from: day)
+        let timeParts = calendar.dateComponents([.hour, .minute, .second], from: time)
+        var components = dayParts
+        components.hour = timeParts.hour
+        components.minute = timeParts.minute
+        components.second = timeParts.second
+        guard let result = calendar.date(from: components),
+              calendar.dateComponents([.hour, .minute, .second], from: result) == timeParts else { return nil }
+        return result
+    }
+}
+
+private struct NaturalDateEntry: View {
+    let label: String
+    @Binding var text: String
+    let resolved: Date?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            TextField("e.g. 7.22pm today", text: $text)
+                .accessibilityLabel("\(label) natural language date and time")
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if let resolved {
+                    Text(resolved.formatted(date: .complete, time: .standard))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Enter a complete date and time, or a time on the selected date.")
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+        .font(.caption)
     }
 }
 
