@@ -59,6 +59,41 @@ final class TimelyUITests: XCTestCase {
     }
 
     @MainActor
+    func testCompactJournalWithMultipleDays() throws {
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("timely-layout-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let projectID = UUID().uuidString
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let sessions: [[String: Any]] = (0..<3).compactMap { offset in
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            let start = day.addingTimeInterval(3600).timeIntervalSinceReferenceDate
+            return ["id": UUID().uuidString, "projectID": projectID, "start": start, "stop": start + 1800]
+        }
+        let ledger: [String: Any] = [
+            "version": 1,
+            "projects": [["id": projectID, "name": "Layout Project"]],
+            "sessions": sessions
+        ]
+        try JSONSerialization.data(withJSONObject: ledger).write(to: file)
+        let app = XCUIApplication()
+        app.launchEnvironment["TIMELY_TEST_LEDGER_PATH"] = file.path
+        app.launch()
+        app.activate()
+        let window = app.windows["Timely"]
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        window.radioButtons["By Day"].click()
+        XCTAssertTrue(window.staticTexts["Today"].waitForExistence(timeout: 5))
+        XCTAssertTrue(window.staticTexts["Yesterday"].exists)
+        let attachment = XCTAttachment(screenshot: window.screenshot())
+        attachment.name = "Timely Compact Journal"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        app.terminate()
+    }
+
+    @MainActor
     func testOpenSessionEditor() throws {
         let app = XCUIApplication()
         app.launch()

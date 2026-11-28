@@ -131,11 +131,11 @@ private struct TimerHeader: View {
                 if let active = app.ledger.active {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text(elapsedLabel(context.date.timeIntervalSince(active.start)))
-                            .font(.title3.monospacedDigit())
+                            .font(.title2.monospacedDigit())
                     }
                 } else {
                     Text("00:00:00")
-                        .font(.title3.monospacedDigit())
+                        .font(.title2.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
                 Button {
@@ -148,7 +148,7 @@ private struct TimerHeader: View {
                 .help(app.ledger.active == nil ? "Start Timer" : "Stop Timer")
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 22)
+        .padding(.vertical, 27)
         .background {
             RoundedRectangle(cornerRadius: 12)
                 .fill(Color(nsColor: .controlBackgroundColor))
@@ -338,7 +338,11 @@ struct JournalView: View {
                 ContentUnavailableView("Data Unavailable", systemImage: "exclamationmark.triangle", description: Text(error.localizedDescription))
             } else {
                 TimerHeader(app: app)
-                HStack {
+                HStack(alignment: .center) {
+                    if model.detail == nil {
+                        Text(model.mode == .byDay ? "Journal" : "Project Totals")
+                            .font(.title2.weight(.semibold))
+                    }
                     Spacer()
                     Picker("Journal view", selection: Binding(
                         get: { model.mode },
@@ -354,7 +358,7 @@ struct JournalView: View {
                     .disabled(model.sheet != nil)
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 16)
+                .padding(.bottom, 4)
                 if let detail = model.detail {
                     detailView(detail)
                 } else {
@@ -379,19 +383,9 @@ struct JournalView: View {
         let groups = Dictionary(grouping: rows) { $0.id.day }
         let days = groups.keys.compactMap { $0 }.sorted(by: >)
         return List(selection: $model.summarySelection) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(byDay ? "Journal" : "Project Totals")
-                    .font(.largeTitle.weight(.bold))
-                Text("Completed sessions")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .listRowSeparator(.hidden)
-            .padding(.vertical, 8)
             if byDay {
                 ForEach(days, id: \.self) { day in
-                    Section {
-                        ForEach(groups[day] ?? []) { row in
+                    ForEach(groups[day] ?? []) { row in
                             SummaryRow(
                                 row: row,
                                 dayLabel: row.id == groups[day]?.first?.id ? day : nil,
@@ -400,7 +394,7 @@ struct JournalView: View {
                                 open: { model.editSummary(row.id) }
                             )
                             .tag(row.id)
-                        }
+                            .listRowSeparator(.hidden)
                     }
                 }
             } else {

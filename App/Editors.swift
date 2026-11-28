@@ -25,12 +25,14 @@ struct SessionEditor: View {
                 .font(.title2.weight(.semibold))
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
-                    Text("Project")
+                    Text("Project").frame(width: 70, alignment: .leading)
                     Picker("Project", selection: $projectID) {
                         ForEach(app.ledger.projects.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) {
                             Text($0.name).tag($0.id)
                         }
-                    }.labelsHidden()
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Divider()
                     .gridCellColumns(2)
@@ -79,7 +81,7 @@ struct SessionEditor: View {
             }
         }
         .padding(20)
-        .frame(width: 400)
+        .frame(width: 460)
         .onExitCommand { dismiss() }
     }
 }
@@ -93,7 +95,8 @@ private struct DateTimeField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSDatePicker {
         let picker = NSDatePicker()
-        picker.datePickerStyle = .textFieldAndStepper
+        picker.datePickerStyle = elements == .yearMonthDay ? .textField : .textFieldAndStepper
+        picker.presentsCalendarOverlay = elements == .yearMonthDay
         picker.datePickerElements = elements
         picker.isContinuous = true
         picker.setAccessibilityLabel(label)
