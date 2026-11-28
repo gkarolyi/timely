@@ -14,9 +14,9 @@ No Apple account, development team, or paid membership is required. The app uses
 
 ## Workflow and shortcuts
 
-- Click the menu bar stopwatch, or choose **Timely → Open Project Picker** (`⌘P`) while Timely is frontmost. Type a project name, use `↑`/`↓` to select a result or the create action, and press Return. While tracking, press Return in an empty picker to stop; Escape dismisses the picker without changing anything.
+- Click the menu bar stopwatch, or choose **Timely → Open Project Picker** (`⌘P`) while Timely is frontmost. The popover shows the current timer and recently tracked projects. Type a project name, use `↑`/`↓` to select a result or the create action, and press Return. While tracking, press Return in an empty picker to stop; Escape dismisses the picker without changing anything.
 - Open the journal from the picker, the Dock, or **Timely → Open Journal** (`⌘J`). `⌘1` selects By Day and `⌘2` selects All Time. Navigate table rows with the arrow keys. Return or double-click opens a summary or edits a session. `⌘[` goes back; Escape cancels a sheet. **Edit → Edit Session…** (`⌘E`) also opens the selected session.
-- The journal counts completed sessions only. By Day splits elapsed time at each local day boundary, but drill-down shows each contributing session’s actual start, stop, and full duration. Overlaps are counted as recorded. Closing the journal, sleeping, or quitting does not stop the active session.
+- The journal counts completed sessions only. By Day shows daily totals and splits elapsed time at each local day boundary; All Time shows totals for each project. A running session appears in totals after it stops. Drill-down shows each contributing session’s actual start, stop, and full duration. Overlaps are counted as recorded. Closing the journal, sleeping, or quitting does not stop the active session.
 
 ## Raycast Quicklinks
 

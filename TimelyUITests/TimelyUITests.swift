@@ -19,6 +19,39 @@ final class TimelyUITests: XCTestCase {
     }
 
     @MainActor
+    func testStartAndStopWithIsolatedLedger() throws {
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("timely-ui-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let app = XCUIApplication()
+        app.launchEnvironment["TIMELY_TEST_LEDGER_PATH"] = file.path
+        app.launch()
+        let window = app.windows["Timely"]
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        window.buttons["Start Timer"].click()
+        let search = app.textFields["Find or create a project"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.typeText("UI Test Project\n")
+        XCTAssertTrue(window.buttons["Stop Timer"].waitForExistence(timeout: 5))
+        app.activate()
+        let running = XCTAttachment(screenshot: window.screenshot())
+        running.name = "Timely Running Timer"
+        running.lifetime = .keepAlways
+        add(running)
+        window.buttons["Stop Timer"].click()
+        XCTAssertTrue(window.buttons["Start Timer"].waitForExistence(timeout: 5))
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(window.staticTexts["Journal"].waitForExistence(timeout: 5))
+        XCTAssertTrue(window.staticTexts["UI Test Project"].waitForExistence(timeout: 5))
+        app.activate()
+        let attachment = XCTAttachment(screenshot: window.screenshot())
+        attachment.name = "Timely By Day"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        app.terminate()
+    }
+
+    @MainActor
     func testOpenSessionEditor() throws {
         let app = XCUIApplication()
         app.launch()

@@ -89,6 +89,10 @@ private struct TimerHeader: View {
 
     var body: some View {
         HStack(spacing: 12) {
+                    Image(systemName: "circle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(app.ledger.active == nil ? Color.secondary : Color.green)
+                        .accessibilityLabel(app.ledger.active == nil ? "Not tracking" : "Tracking")
                     Menu {
                         ForEach(app.ledger.projects.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { project in
                             Button {
@@ -130,9 +134,14 @@ private struct TimerHeader: View {
                 } label: {
                     Image(systemName: app.ledger.active == nil ? "play.fill" : "stop.fill")
                 }
-                .buttonStyle(.borderedProminent)
+                .modifier(TimerActionStyle())
                 .accessibilityLabel(app.ledger.active == nil ? "Start Timer" : "Stop Timer")
                 .help(app.ledger.active == nil ? "Start Timer" : "Stop Timer")
+        }
+        .padding(12)
+        .background {
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color(nsColor: .controlBackgroundColor))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -180,6 +189,17 @@ private struct TimerHeader: View {
     }
 }
 
+private struct TimerActionStyle: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content.buttonStyle(.glassProminent)
+        } else {
+            content.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
 private struct WindowProjectPicker: View {
     @StateObject private var model: PickerModel
     @ObservedObject var app: AppModel
@@ -199,10 +219,38 @@ private struct WindowProjectPicker: View {
 
 private struct SummaryRow: View {
     let row: Summary
+    var dayLabel: Date? = nil
+    var dayTotal: TimeInterval? = nil
+    var showsTimeline = false
     let open: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
+            if showsTimeline {
+                VStack(alignment: .leading, spacing: 3) {
+                    if let dayLabel {
+                        if Calendar.current.isDateInToday(dayLabel) {
+                            Text("Today").font(.headline)
+                        } else if Calendar.current.isDateInYesterday(dayLabel) {
+                            Text("Yesterday").font(.headline)
+                        } else {
+                            Text(dayLabel, format: .dateTime.year().month(.abbreviated).day())
+                                .font(.headline)
+                        }
+                        if let dayTotal {
+                            Text("\(elapsedLabel(dayTotal)) total")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .frame(width: 118, alignment: .leading)
+                Image(systemName: "circle.fill")
+                    .font(.system(size: 7))
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 17)
+            }
+            HStack(spacing: 12) {
             Text(row.name)
                 .lineLimit(1)
             Spacer(minLength: 12)
@@ -216,8 +264,55 @@ private struct SummaryRow: View {
             .help("View and edit sessions")
             .accessibilityLabel("View and edit sessions for \(row.name)")
         }
-        .padding(.vertical, 5)
-        .contentShape(Rectangle())
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color(nsColor: .controlBackgroundColor))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(Color.primary.opacity(0.08))
+                }
+        }
+            .contentShape(Rectangle())
+        }
+    }
+}
+
+private struct SessionRow: View {
+    let session: Session
+    let edit: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(session.start, format: .dateTime.hour().minute().second())
+                    + Text(" – ")
+                    + Text(session.stop ?? session.start, format: .dateTime.hour().minute().second())
+                Text(session.start, format: .dateTime.year().month().day())
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let stop = session.stop, !Calendar.current.isDate(session.start, inSameDayAs: stop) {
+                    Text("Ends \(stop.formatted(date: .abbreviated, time: .omitted))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Text(elapsedLabel((session.stop ?? session.start).timeIntervalSince(session.start)))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+            Button(action: edit) { Image(systemName: "pencil") }
+                .buttonStyle(.borderless)
+                .help("Edit session")
+                .accessibilityLabel("Edit session")
+        }
+        .padding(14)
+        .background {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color(nsColor: .controlBackgroundColor))
+                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)) }
+        }
     }
 }
 
@@ -257,31 +352,34 @@ struct JournalView: View {
         let groups = Dictionary(grouping: rows) { $0.id.day }
         let days = groups.keys.compactMap { $0 }.sorted(by: >)
         return List(selection: $model.summarySelection) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(byDay ? "Journal" : "Project Totals")
+                    .font(.largeTitle.weight(.bold))
+                Text("Completed sessions")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .listRowSeparator(.hidden)
+            .padding(.vertical, 8)
             if byDay {
                 ForEach(days, id: \.self) { day in
                     Section {
                         ForEach(groups[day] ?? []) { row in
-                            SummaryRow(row: row, open: { model.open(row.id) })
-                                .tag(row.id)
+                            SummaryRow(
+                                row: row,
+                                dayLabel: row.id == groups[day]?.first?.id ? day : nil,
+                                dayTotal: (groups[day] ?? []).reduce(0) { $0 + $1.duration },
+                                showsTimeline: true,
+                                open: { model.open(row.id) }
+                            )
+                            .tag(row.id)
                         }
-                    } header: {
-                        Text(day.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                            .font(.headline)
-                            .textCase(nil)
-                            .padding(.top, 12)
                     }
                 }
             } else {
-                Section {
-                    ForEach(rows) { row in
-                        SummaryRow(row: row, open: { model.open(row.id) })
-                            .tag(row.id)
-                    }
-                } header: {
-                    Text("Projects")
-                        .font(.headline)
-                        .textCase(nil)
-                        .padding(.top, 12)
+                ForEach(rows) { row in
+                    SummaryRow(row: row, open: { model.open(row.id) })
+                        .tag(row.id)
                 }
             }
         }
@@ -298,8 +396,12 @@ struct JournalView: View {
         }
         .overlay {
             if rows.isEmpty {
-                Text(byDay ? "No completed sessions" : "No projects")
-                    .foregroundStyle(.secondary).allowsHitTesting(false)
+                ContentUnavailableView {
+                    Label(byDay ? "No Completed Sessions" : "No Projects", systemImage: "stopwatch")
+                } description: {
+                    Text("Completed sessions appear here when you stop a timer.")
+                }
+                .allowsHitTesting(false)
             }
         }
         .focused($tableFocused)
@@ -320,25 +422,12 @@ struct JournalView: View {
             }
             .padding(10)
             Divider()
-            Table(sessions, selection: $model.sessionSelection) {
-                TableColumn("Start") { session in Text(session.start.formatted(date: .abbreviated, time: .standard)) }
-                TableColumn("Stop") { session in
-                    if let stop = session.stop { Text(stop.formatted(date: .abbreviated, time: .standard)) }
-                }
-                TableColumn("Duration") { session in
-                    Text(elapsedLabel((session.stop ?? session.start).timeIntervalSince(session.start))).monospacedDigit()
-                }
-                .width(90)
-                TableColumn("") { session in
-                    Button { model.sheet = .edit(session) } label: {
-                        Image(systemName: "pencil")
-                    }
-                    .buttonStyle(.borderless)
-                    .help("Edit session")
-                    .accessibilityLabel("Edit session")
-                }
-                .width(36)
+            List(sessions, selection: $model.sessionSelection) { session in
+                SessionRow(session: session) { model.sheet = .edit(session) }
+                    .tag(session.id)
             }
+            .listStyle(.inset(alternatesRowBackgrounds: false))
+            .padding(.horizontal, 12)
             .contextMenu(forSelectionType: UUID.self) { ids in
                 if let session = sessions.first(where: { ids.contains($0.id) }) {
                     Button("Edit Session…") { model.sheet = .edit(session) }

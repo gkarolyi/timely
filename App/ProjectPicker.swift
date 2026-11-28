@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TimelyCore
 
 struct ProjectPicker: View {
     @ObservedObject var model: PickerModel
@@ -8,21 +9,58 @@ struct ProjectPicker: View {
 
     var body: some View {
         let choices = model.choices
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            if let active = app.ledger.active {
+                HStack(spacing: 10) {
+                    Image(systemName: "circle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.green)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(app.ledger.project(active.projectID)?.name ?? "Project")
+                            .font(.headline)
+                            .lineLimit(1)
+                        Text("Tracking")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(elapsedLabel(context.date.timeIntervalSince(active.start)))
+                            .monospacedDigit()
+                    }
+                    Button("Stop") { model.run(.stop) }
+                }
+            } else {
+                Label("Not tracking", systemImage: "stopwatch")
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+            }
             ProjectField(model: model)
                 .frame(height: 24)
             if let message = model.message {
                 Text(message).font(.callout).foregroundStyle(.secondary)
             }
             if !choices.isEmpty {
+                if model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(app.ledger.active == nil ? "Recent Projects" : "Actions and Recent Projects")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: 0) {
                             ForEach(choices.indices, id: \.self) { index in
                                 let choice = choices[index]
                                 Button { model.run(choice) } label: {
-                                    Text(choice.title)
-                                        .lineLimit(1)
+                                    HStack {
+                                        Text(choice.title)
+                                            .lineLimit(1)
+                                        Spacer()
+                                        if case .project = choice {
+                                            Text(app.ledger.active == nil ? "Start" : "Switch")
+                                                .font(.caption)
+                                        }
+                                    }
                                         .frame(maxWidth: .infinity, minHeight: 25, alignment: .leading)
                                         .padding(.horizontal, 6)
                                         .foregroundStyle(index == model.selection ? Color(nsColor: .alternateSelectedControlTextColor) : Color.primary)

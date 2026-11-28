@@ -32,11 +32,19 @@ struct SessionEditor: View {
                         }
                     }.labelsHidden()
                 }
+                Divider()
+                    .gridCellColumns(2)
+                    .padding(.vertical, 4)
                 GridRow { Text("Start"); DateTimeField(date: $start, label: "Start") }
                 GridRow { Text("Stop"); DateTimeField(date: $stop, label: "Stop") }
+                Divider()
+                    .gridCellColumns(2)
+                    .padding(.vertical, 4)
                 GridRow {
                     Text("Duration")
-                    Text(stop >= start ? elapsedLabel(stop.timeIntervalSince(start)) : "—").monospacedDigit()
+                    Text(stop >= start ? elapsedLabel(stop.timeIntervalSince(start)) : "—")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
             }
             .gridColumnAlignment(.leading)
