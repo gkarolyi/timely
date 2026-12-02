@@ -37,7 +37,7 @@ targets:
         CFBundleURLTypes:
           - CFBundleTypeRole: Editor
             CFBundleURLName: $(TIMELY_BUNDLE_ID)
-            CFBundleURLSchemes: [interval]
+            CFBundleURLSchemes: [timely]
   TimelyUITests:
     type: bundle.ui-testing
     platform: macOS

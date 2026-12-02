@@ -91,6 +91,13 @@ struct SessionEditor: View {
                 Text(message).foregroundStyle(.red)
             }
             HStack {
+                Button("Delete", role: .destructive) {
+                    do {
+                        try app.commit { try $0.deleteSession(session.id) }
+                        dismiss()
+                    } catch { self.error = error.localizedDescription }
+                }
+                .accessibilityLabel("Delete Session")
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") {

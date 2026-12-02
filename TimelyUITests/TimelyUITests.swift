@@ -3,6 +3,54 @@ import XCUIAutomation
 
 final class TimelyUITests: XCTestCase {
     @MainActor
+    func testFloatingTimerControlsAndVisibilityPersistence() throws {
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("timely-floating-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let app = XCUIApplication()
+        app.launchEnvironment["TIMELY_TEST_LEDGER_PATH"] = file.path
+        app.launch()
+        app.activate()
+        let journal = app.windows["Timely"]
+        XCTAssertTrue(journal.waitForExistence(timeout: 10))
+        let panel = app.descendants(matching: .any).matching(identifier: "Floating Timer").firstMatch
+        if !panel.waitForExistence(timeout: 2) {
+            app.menuBars.menuBarItems["View"].click()
+            app.menuItems["Show Floating Timer"].click()
+        }
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        panel.buttons["Start Timer"].click()
+        let search = app.searchFields["Find or create a project"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.typeText("Floating Test Project\n")
+        XCTAssertTrue(panel.buttons["Stop Timer"].waitForExistence(timeout: 5))
+        XCTAssertTrue(journal.buttons["Stop Timer"].exists)
+        panel.buttons["Stop Timer"].click()
+        XCTAssertTrue(panel.buttons["Start Timer"].waitForExistence(timeout: 5))
+        XCTAssertTrue(journal.buttons["Start Timer"].exists)
+        panel.buttons["Start Timer"].click()
+        XCTAssertTrue(panel.buttons["Stop Timer"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(panel.waitForExistence(timeout: 10))
+        XCTAssertTrue(panel.buttons["Stop Timer"].waitForExistence(timeout: 5))
+        panel.buttons["Stop Timer"].click()
+        let attachment = XCTAttachment(screenshot: panel.screenshot())
+        attachment.name = "Floating Timer"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        app.activate()
+        app.menuBars.menuBarItems["View"].click()
+        app.menuItems["Hide Floating Timer"].click()
+        XCTAssertFalse(panel.exists)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(journal.waitForExistence(timeout: 10))
+        XCTAssertFalse(panel.exists)
+        app.terminate()
+    }
+
+    @MainActor
     func testCaptureMainWindow() throws {
         let app = XCUIApplication()
         app.launch()

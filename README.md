@@ -22,14 +22,17 @@ No Apple account, development team, or paid membership is required. The app uses
 
 | Action | Link |
 | --- | --- |
-| Open the picker | `interval://start` |
-| Start or switch directly | `interval://start?project=<stable-project-id>` |
-| Stop | `interval://stop` |
-| Open the journal | `interval://journal` |
+| Open the picker | `timely://start` |
+| Start the most recent project | `timely://start-recent` |
+| Start or switch directly | `timely://start?project=<stable-project-id>` |
+| Stop | `timely://stop` |
+| Open the journal | `timely://journal` |
 
 Select a project summary row and choose **Edit → Copy Raycast Quicklink** (also available in the row’s context menu). The URL uses the project ID and remains valid after **Rename Project…**. Direct start and stop do not open the journal. A malformed or unknown project ID opens the picker with an error and leaves the current timer untouched.
 
-In Raycast, run **Create Quicklink**, paste the URL into **Link**, give it a name, and save. To assign a hotkey, highlight the Quicklink in Raycast, press `⌘K`, then choose **Configure Command → Set Hotkey**. The same links can be exercised on macOS with `open 'interval://start'` (or the desired route).
+`timely://start-recent` resumes the project with the latest session start time. If a timer is already running, it keeps its original start time. With no recorded sessions, it opens the project picker. `timely://stop` does nothing when no timer is running.
+
+In Raycast, run **Create Quicklink**, paste the URL into **Link**, give it a name, and save. To assign a hotkey, highlight the Quicklink in Raycast, press `⌘K`, then choose **Configure Command → Set Hotkey**. The same links can be exercised on macOS with `open 'timely://start'` (or the desired route).
 
 ## Capture the main window
 

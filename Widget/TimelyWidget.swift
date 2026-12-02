@@ -52,7 +52,7 @@ struct TimelyWidget: Widget {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .containerBackground(.fill.tertiary, for: .widget)
-            .widgetURL(URL(string: "interval://start"))
+            .widgetURL(URL(string: "timely://start"))
         }
         .configurationDisplayName("Timely")
         .description("See the active project and elapsed time.")

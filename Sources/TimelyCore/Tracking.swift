@@ -32,6 +32,9 @@ public struct Ledger: Codable, Equatable, Sendable {
     public private(set) var projects: [Project] = []
     public private(set) var sessions: [Session] = []
     public var active: Session? { sessions.first { $0.stop == nil } }
+    public var mostRecentProjectID: UUID? {
+        active?.projectID ?? sessions.max(by: { $0.start < $1.start })?.projectID
+    }
 
     public init() {}
 
@@ -84,6 +87,13 @@ public struct Ledger: Codable, Equatable, Sendable {
         projects[index].name = try checkedName(input, excluding: id)
     }
 
+    public mutating func deleteSession(_ id: UUID) throws {
+        guard let index = sessions.firstIndex(where: { $0.id == id && $0.stop != nil }) else {
+            throw TrackingError.unknownSession
+        }
+        sessions.remove(at: index)
+    }
+
     public mutating func edit(_ id: UUID, projectID: UUID, start: Date, stop: Date) throws {
         guard let index = sessions.firstIndex(where: { $0.id == id && $0.stop != nil }) else {
             throw TrackingError.unknownSession
@@ -127,6 +137,145 @@ public struct Ledger: Codable, Equatable, Sendable {
               sessions.allSatisfy({ ids.contains($0.projectID) && ($0.stop ?? $0.start) >= $0.start }) else {
             throw TrackingError.invalidStore
         }
+    }
+}
+
+public enum TimeScribeError: LocalizedError {
+    case invalidCSV, invalidRow(Int), runningConflict
+
+    public var errorDescription: String? {
+        switch self {
+        case .invalidCSV: return "This isn’t a supported TimeScribe CSV file."
+        case .invalidRow(let row): return "Check the project or timestamps in CSV row \(row)."
+        case .runningConflict: return "Stop the current timer before importing a running session."
+        }
+    }
+}
+
+public extension Ledger {
+    /// CSV timestamps have no timezone; interpret them in the selected local timezone.
+    @discardableResult
+    mutating func importTimeScribeCSV(_ text: String, timeZone: TimeZone = .current) throws -> Int {
+        let rows = try TimeScribeCSV.rows(text)
+        guard let header = rows.first, header == TimeScribeCSV.header else {
+            throw TimeScribeError.invalidCSV
+        }
+        let formatter = TimeScribeCSV.formatter("dd/MM/yyyy HH:mm:ss", timeZone: timeZone)
+        var candidate = self
+        var imported = 0
+        for (offset, row) in rows.dropFirst().enumerated() {
+            if row.allSatisfy({ $0.isEmpty }) { continue }
+            guard row.count == header.count else { throw TimeScribeError.invalidRow(offset + 2) }
+            if row[0] == "break" { continue }
+            guard row[0] == "work",
+                  let start = formatter.date(from: row[5] + " " + row[6]) else {
+                throw TimeScribeError.invalidRow(offset + 2)
+            }
+            let stop: Date?
+            if row[7].isEmpty && row[8].isEmpty {
+                stop = nil
+            } else {
+                guard let end = formatter.date(from: row[7] + " " + row[8]), end >= start else {
+                    throw TimeScribeError.invalidRow(offset + 2)
+                }
+                stop = end
+            }
+            let name = Self.trimmed(row[3]).isEmpty ? "Unassigned" : Self.trimmed(row[3])
+            let project: Project
+            if let existing = candidate.exactMatch(name) {
+                project = existing
+            } else {
+                project = Project(id: UUID(), name: name)
+                candidate.projects.append(project)
+            }
+            if candidate.sessions.contains(where: {
+                $0.projectID == project.id && $0.start == start && $0.stop == stop
+            }) { continue }
+            guard stop != nil || candidate.active == nil else { throw TimeScribeError.runningConflict }
+            candidate.sessions.append(Session(id: UUID(), projectID: project.id, start: start, stop: stop))
+            imported += 1
+        }
+        self = candidate
+        return imported
+    }
+
+    func timeScribeCSV(timeZone: TimeZone = .current) -> String {
+        let date = TimeScribeCSV.formatter("dd/MM/yyyy", timeZone: timeZone)
+        let time = TimeScribeCSV.formatter("HH:mm:ss", timeZone: timeZone)
+        var rows = [TimeScribeCSV.header]
+        for session in sessions.sorted(by: { $0.start > $1.start }) {
+            rows.append([
+                "work", "", "", project(session.projectID)?.name ?? "", "",
+                date.string(from: session.start), time.string(from: session.start),
+                session.stop.map { date.string(from: $0) } ?? "",
+                session.stop.map { time.string(from: $0) } ?? "",
+                session.stop.map { elapsedLabel($0.timeIntervalSince(session.start)) } ?? "",
+                "", "", "", ""
+            ])
+        }
+        return rows.map { $0.map(TimeScribeCSV.escape).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
+    }
+}
+
+private enum TimeScribeCSV {
+    static let header = [
+        "Type", "Description", "Metadata", "Project", "Import Source",
+        "Start Date", "Start Time", "End Date", "End Time", "Duration",
+        "Hourly Rate (h)", "Billable Amount", "Currency", "Paid"
+    ]
+
+    static func formatter(_ format: String, timeZone: TimeZone) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = timeZone
+        formatter.dateFormat = format
+        formatter.isLenient = false
+        return formatter
+    }
+
+    static func escape(_ value: String) -> String {
+        "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+    }
+
+    /// Read quoted fields, escaped quotes, and embedded newlines without splitting records early.
+    static func rows(_ text: String) throws -> [[String]] {
+        var rows: [[String]] = []
+        var row: [String] = []
+        var field = ""
+        var quoted = false
+        let characters = Array(text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF}")))
+        var index = 0
+        while index < characters.count {
+            let character = characters[index]
+            if character == "\"" {
+                if quoted && index + 1 < characters.count && characters[index + 1] == "\"" {
+                    field.append("\"")
+                    index += 1
+                } else {
+                    quoted.toggle()
+                }
+            } else if character == "," && !quoted {
+                row.append(field)
+                field = ""
+            } else if character == "\n" && !quoted {
+                row.append(field)
+                rows.append(row)
+                row = []
+                field = ""
+            } else {
+                field.append(character)
+            }
+            index += 1
+        }
+        guard !quoted else { throw TimeScribeError.invalidCSV }
+        if !row.isEmpty || !field.isEmpty {
+            row.append(field)
+            rows.append(row)
+        }
+        return rows
     }
 }
 
@@ -175,11 +324,11 @@ public struct TrackingStore {
 }
 
 public enum Quicklink: Equatable {
-    case start(UUID?), invalidProject, stop, journal
+    case start(UUID?), startRecent, invalidProject, stop, journal
 
     public init?(url: URL) {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.scheme?.lowercased() == "interval", parts.path.isEmpty || parts.path == "/",
+              parts.scheme?.lowercased() == "timely", parts.path.isEmpty || parts.path == "/",
               parts.user == nil, parts.password == nil, parts.port == nil else { return nil }
         switch parts.host?.lowercased() {
         case "start":
@@ -187,13 +336,14 @@ public enum Quicklink: Equatable {
             if ids.isEmpty { self = .start(nil) }
             else if ids.count == 1, let value = ids.first?.value, let id = UUID(uuidString: value) { self = .start(id) }
             else { self = .invalidProject }
+        case "start-recent": self = .startRecent
         case "stop": self = .stop
         case "journal": self = .journal
         default: return nil
         }
     }
 
-    public static func startURL(_ id: UUID) -> String { "interval://start?project=\(id.uuidString)" }
+    public static func startURL(_ id: UUID) -> String { "timely://start?project=\(id.uuidString)" }
 }
 
 public func elapsedLabel(_ duration: TimeInterval) -> String {

@@ -1,6 +1,41 @@
 import Foundation
 import TimelyCore
 import XCTest
+import Testing
+
+struct SessionDeletionTests {
+    @Test func deletionPersistsAndPreservesOtherSessionsAndProjects() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("ledger.json")
+        var store = try TrackingStore(url: url)
+        let start = Date(timeIntervalSince1970: 1_750_000_000)
+        try store.commit { try $0.createAndStart("Project", at: start) }
+        let deleted = try #require(store.ledger.active)
+        try store.commit { try $0.stop(at: start.addingTimeInterval(60)) }
+        try store.commit { try $0.start(deleted.projectID, at: start.addingTimeInterval(120)) }
+        let active = store.ledger.active
+        let projects = store.ledger.projects
+        try store.commit { try $0.deleteSession(deleted.id) }
+        #expect(store.ledger.sessions.count == 1)
+        #expect(store.ledger.active == active)
+        #expect(store.ledger.projects == projects)
+        #expect(store.ledger.summaries(byDay: false).allSatisfy { $0.duration == 0 })
+        #expect(try TrackingStore(url: url).ledger == store.ledger)
+    }
+
+    @Test func deletingUnknownOrRunningSessionDoesNotChangeLedger() throws {
+        var ledger = Ledger()
+        try ledger.createAndStart("Project", at: Date(timeIntervalSince1970: 0))
+        let active = try #require(ledger.active)
+        let before = ledger
+        #expect(throws: TrackingError.self) { try ledger.deleteSession(active.id) }
+        #expect(ledger == before)
+        #expect(throws: TrackingError.self) { try ledger.deleteSession(UUID()) }
+        #expect(ledger == before)
+    }
+}
+
 
 final class TrackingTests: XCTestCase {
     private let origin = Date(timeIntervalSince1970: 1_750_000_000)
@@ -68,8 +103,8 @@ final class TrackingTests: XCTestCase {
         let active = ledger.active
         XCTAssertThrowsError(try ledger.start(UUID(), at: origin.addingTimeInterval(60)))
         XCTAssertEqual(ledger.active, active)
-        for (link, route) in [("interval://start", Quicklink.start(nil)), ("interval://stop", .stop),
-                              ("interval://journal", .journal), ("interval://start?project=bad", .invalidProject)] {
+        for (link, route) in [("timely://start", Quicklink.start(nil)), ("timely://stop", .stop),
+                              ("timely://journal", .journal), ("timely://start?project=bad", .invalidProject)] {
             XCTAssertEqual(Quicklink(url: try XCTUnwrap(URL(string: link))), route)
         }
     }
