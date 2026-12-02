@@ -3,6 +3,7 @@ import Foundation
 public struct Project: Codable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public var name: String
+    public var colorHex: String? = nil
 }
 
 public struct Session: Codable, Identifiable, Equatable, Sendable {
@@ -10,6 +11,7 @@ public struct Session: Codable, Identifiable, Equatable, Sendable {
     public var projectID: UUID
     public var start: Date
     public var stop: Date?
+    public var note: String? = nil
 }
 
 public enum TrackingError: LocalizedError {
@@ -100,7 +102,32 @@ public struct Ledger: Codable, Equatable, Sendable {
         }
         guard project(projectID) != nil else { throw TrackingError.unknownProject }
         guard stop >= start else { throw TrackingError.invalidRange }
-        sessions[index] = Session(id: id, projectID: projectID, start: start, stop: stop)
+        sessions[index].projectID = projectID
+        sessions[index].start = start
+        sessions[index].stop = stop
+    }
+
+    @discardableResult
+    public mutating func createProject(_ name: String, colorHex: String? = nil) throws -> UUID {
+        let project = Project(id: UUID(), name: try checkedName(name), colorHex: colorHex)
+        projects.append(project)
+        return project.id
+    }
+
+    public mutating func setColor(_ id: UUID, hex: String) throws {
+        guard let index = projects.firstIndex(where: { $0.id == id }) else { throw TrackingError.unknownProject }
+        projects[index].colorHex = hex
+    }
+
+    public mutating func setNote(_ id: UUID, note: String) throws {
+        guard let index = sessions.firstIndex(where: { $0.id == id }) else { throw TrackingError.unknownSession }
+        sessions[index].note = Self.trimmed(note).isEmpty ? nil : Self.trimmed(note)
+    }
+
+    public mutating func addSession(projectID: UUID, start: Date, stop: Date, note: String) throws {
+        guard project(projectID) != nil else { throw TrackingError.unknownProject }
+        guard stop >= start else { throw TrackingError.invalidRange }
+        sessions.append(Session(id: UUID(), projectID: projectID, start: start, stop: stop, note: Self.trimmed(note)))
     }
 
     public func matching(_ query: String) -> [Project] {
@@ -192,7 +219,7 @@ public extension Ledger {
                 $0.projectID == project.id && $0.start == start && $0.stop == stop
             }) { continue }
             guard stop != nil || candidate.active == nil else { throw TimeScribeError.runningConflict }
-            candidate.sessions.append(Session(id: UUID(), projectID: project.id, start: start, stop: stop))
+            candidate.sessions.append(Session(id: UUID(), projectID: project.id, start: start, stop: stop, note: Self.trimmed(row[1]).isEmpty ? nil : row[1]))
             imported += 1
         }
         self = candidate
@@ -205,7 +232,7 @@ public extension Ledger {
         var rows = [TimeScribeCSV.header]
         for session in sessions.sorted(by: { $0.start > $1.start }) {
             rows.append([
-                "work", "", "", project(session.projectID)?.name ?? "", "",
+                "work", session.note ?? "", "", project(session.projectID)?.name ?? "", "",
                 date.string(from: session.start), time.string(from: session.start),
                 session.stop.map { date.string(from: $0) } ?? "",
                 session.stop.map { time.string(from: $0) } ?? "",

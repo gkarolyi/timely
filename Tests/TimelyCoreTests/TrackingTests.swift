@@ -3,6 +3,54 @@ import TimelyCore
 import XCTest
 import Testing
 
+struct DesignMetadataTests {
+    @Test func legacyLedgerLoadsWithoutNewMetadata() throws {
+        let id = UUID().uuidString
+        let sessionID = UUID().uuidString
+        let json = """
+        {"version":1,"projects":[{"id":"\(id)","name":"Legacy"}],
+        "sessions":[{"id":"\(sessionID)","projectID":"\(id)","start":0,"stop":60}]}
+        """
+        let ledger = try JSONDecoder().decode(Ledger.self, from: Data(json.utf8))
+        #expect(ledger.sessions.count == 1)
+        #expect(ledger.projects.first?.colorHex == nil)
+        #expect(ledger.sessions.first?.note == nil)
+    }
+
+    @Test func descriptionsAndColorsPersistThroughEditingAndCSV() throws {
+        var ledger = Ledger()
+        let id = try ledger.createProject("Studio", colorHex: "AF52DE")
+        let start = Date(timeIntervalSinceReferenceDate: 100)
+        try ledger.addSession(projectID: id, start: start, stop: start.addingTimeInterval(60), note: "Layout, review")
+        let session = try #require(ledger.sessions.first)
+        try ledger.edit(session.id, projectID: id, start: start, stop: start.addingTimeInterval(120))
+        #expect(ledger.sessions.first?.note == "Layout, review")
+        try ledger.setColor(id, hex: "34C759")
+        let decoded = try JSONDecoder().decode(Ledger.self, from: JSONEncoder().encode(ledger))
+        #expect(decoded.projects.first?.colorHex == "34C759")
+        #expect(decoded.sessions.first?.note == "Layout, review")
+        let csv = ledger.timeScribeCSV()
+        var imported = Ledger()
+        try imported.importTimeScribeCSV(csv)
+        #expect(imported.sessions.first?.note == "Layout, review")
+    }
+
+    @Test func newProjectDoesNotInterruptRunningTimerAndInvalidSessionIsAtomic() throws {
+        var ledger = Ledger()
+        try ledger.createAndStart("Running", at: Date(timeIntervalSinceReferenceDate: 0))
+        let active = ledger.active
+        let id = try ledger.createProject("New project")
+        #expect(ledger.active == active)
+        let before = ledger
+        #expect(throws: TrackingError.self) {
+            try ledger.addSession(projectID: id, start: Date(timeIntervalSinceReferenceDate: 60),
+                                  stop: Date(timeIntervalSinceReferenceDate: 0), note: "")
+        }
+        #expect(ledger == before)
+    }
+}
+
+
 struct SessionDeletionTests {
     @Test func deletionPersistsAndPreservesOtherSessionsAndProjects() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

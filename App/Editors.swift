@@ -12,6 +12,7 @@ struct SessionEditor: View {
     @State private var error: String?
     @State private var startPhrase = ""
     @State private var stopPhrase = ""
+    @State private var note: String
 
     init(app: AppModel, session: Session) {
         self.app = app
@@ -19,6 +20,7 @@ struct SessionEditor: View {
         _projectID = State(initialValue: session.projectID)
         _start = State(initialValue: session.start)
         _stop = State(initialValue: session.stop ?? session.start)
+        _note = State(initialValue: session.note ?? "")
     }
 
     private var resolvedStart: Date? { NaturalSessionDate.resolve(startPhrase, relativeTo: start) }
@@ -40,6 +42,8 @@ struct SessionEditor: View {
                 Text("Adjust the project and time for this session.")
                     .foregroundStyle(.secondary)
             }
+            TextField("Session description", text: $note)
+                .textFieldStyle(.roundedBorder)
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
                     Text("Project").frame(width: 70, alignment: .leading)
@@ -105,7 +109,10 @@ struct SessionEditor: View {
                     guard NSApp.keyWindow?.makeFirstResponder(nil) != false else { return }
                     guard let resolvedStart, let resolvedStop else { return }
                     do {
-                        try app.commit { try $0.edit(session.id, projectID: projectID, start: resolvedStart, stop: resolvedStop) }
+                        try app.commit {
+                            try $0.edit(session.id, projectID: projectID, start: resolvedStart, stop: resolvedStop)
+                            try $0.setNote(session.id, note: note)
+                        }
                         dismiss()
                     } catch { self.error = error.localizedDescription }
                 }

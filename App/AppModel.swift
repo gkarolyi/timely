@@ -24,7 +24,24 @@ final class AppModel: ObservableObject {
         }
     }
 
+    #if DEBUG
+    private var previewOnly = false
+
+    init(previewLedger: Ledger) {
+        ledger = previewLedger
+        previewOnly = true
+    }
+    #endif
+
     func commit(_ change: (inout Ledger) throws -> Void) throws {
+        #if DEBUG
+        if previewOnly {
+            var candidate = ledger
+            try change(&candidate)
+            ledger = candidate
+            return
+        }
+        #endif
         guard var transaction = store else { throw loadError ?? TrackingError.invalidStore }
         guard try transaction.commit(change) else { return }
         store = transaction

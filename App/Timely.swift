@@ -14,7 +14,18 @@ private final class FloatingTimerPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// Track hover even while another application has focus, and fade the entire window.
+/// A keyboard-accessible menu surface that dismisses when focus leaves it.
+private final class TimerMenuPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func resignKey() {
+        super.resignKey()
+        orderOut(nil)
+    }
+    override func cancelOperation(_ sender: Any?) { orderOut(nil) }
+}
+
+/// Track hover even while another application has focus.
 private final class FloatingTimerHostingView: NSHostingView<FloatingTimerView> {
     private var hoverArea: NSTrackingArea?
     override var isOpaque: Bool { false }
@@ -28,97 +39,74 @@ private final class FloatingTimerHostingView: NSHostingView<FloatingTimerView> {
         addTrackingArea(area)
         hoverArea = area
         if let window {
-            window.alphaValue = bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) ? 1 : 0.2
+            let hovering = bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+            window.alphaValue = hovering ? 1 : 0.25
         }
     }
 
-    override func mouseEntered(with event: NSEvent) { window?.alphaValue = 1 }
-    override func mouseExited(with event: NSEvent) { window?.alphaValue = 0.2 }
+    override func mouseEntered(with event: NSEvent) { fade(to: 1) }
+    override func mouseExited(with event: NSEvent) { fade(to: 0.25) }
+
+    private func fade(to opacity: CGFloat) {
+        guard let window else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            window.animator().alphaValue = opacity
+        }
+    }
 }
 
-private struct FloatingTimerView: View {
+struct FloatingTimerView: View {
     @ObservedObject var app: AppModel
     let hide: () -> Void
     @State private var showingPicker = false
     @State private var errorMessage: String?
+    @AppStorage("timelyAccent") private var accent = "007AFF"
+    @AppStorage("timelyAppearance") private var appearance = "System"
 
-    private var project: Project? {
-        let id = app.ledger.active?.projectID
-            ?? app.ledger.sessions.max(by: { $0.start < $1.start })?.projectID
-        return id.flatMap { app.ledger.project($0) }
-    }
+    private var project: Project? { app.ledger.mostRecentProjectID.flatMap { app.ledger.project($0) } }
+    private var latest: Session? { app.ledger.sessions.max { $0.start < $1.start } }
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
-                if let active = app.ledger.active {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(elapsedLabel(context.date.timeIntervalSince(active.start)))
-                    }
-                } else {
-                    Text("00:00:00")
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    ProjectDot(color: project.map { app.projectColor($0.id) } ?? TimelyStyle.secondary, size: 5)
+                    Text(project?.name ?? "Choose Project").font(TimelyStyle.font(12, .medium)).lineLimit(1)
                 }
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(app.ledger.active == nil ? Color.white.opacity(0.5) : Color.green)
-                        .frame(width: 5, height: 5)
-                    Text(project?.name ?? "Choose Project")
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Image(systemName: "chevron.down").font(.system(size: 8))
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(elapsedLabel(app.ledger.active.map { context.date.timeIntervalSince($0.start) }
+                                      ?? latest.map { ($0.stop ?? $0.start).timeIntervalSince($0.start) } ?? 0))
+                        .font(TimelyStyle.font(29, .light)).monospacedDigit()
                 }
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.75))
             }
-            .font(.system(size: 34, weight: .medium, design: .rounded).monospacedDigit())
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(.leading, 16)
-            .overlay {
-                FloatingTimerDragSurface { showingPicker = true }
-            }
-            .popover(isPresented: $showingPicker, arrowEdge: .bottom) {
-                FloatingTimerPicker(app: app, isPresented: $showingPicker)
-            }
-            Button {
-                toggleTimer()
-            } label: {
-                Image(systemName: app.ledger.active == nil ? "play.fill" : "stop.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .frame(width: 56, height: 84)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(app.ledger.active == nil ? Color.white : Color.red)
-            .accessibilityLabel(app.ledger.active == nil ? "Start Timer" : "Stop Timer")
-            .help(app.ledger.active == nil ? "Start timer" : "Stop timer")
-            .disabled(app.loadError != nil)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay { FloatingTimerDragSurface { showingPicker = true } }
+            .popover(isPresented: $showingPicker) { WindowProjectPicker(app: app) }
+            TimerControl(running: app.ledger.active != nil, size: 56) { toggleTimer() }
+                .disabled(app.loadError != nil)
         }
-        .foregroundStyle(.white)
-        .frame(width: 300, height: 84)
-        .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
+        .padding(.leading, 16).padding(.trailing, 12)
+        .frame(width: 220, height: 88)
+        .foregroundStyle(TimelyStyle.primary)
+        .background(TimelyStyle.background, in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(TimelyStyle.separator, lineWidth: 0.5))
+        .tint(TimelyStyle.color(accent))
+        .preferredColorScheme(appearance == "System" ? nil : appearance == "Dark" ? .dark : .light)
         .contextMenu {
             Button("Choose Project") { showingPicker = true }
             Button("Hide Floating Timer", action: hide)
         }
-        .alert("Timer Error", isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )) {
+        .alert("Timer Error", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
-        }
+        } message: { Text(errorMessage ?? "") }
     }
 
     private func toggleTimer() {
         do {
-            if app.ledger.active != nil {
-                try app.commit { try $0.stop(at: Date()) }
-            } else if let project {
-                try app.commit { try $0.start(project.id, at: Date()) }
-            } else {
-                showingPicker = true
-            }
+            if app.ledger.active != nil { try app.commit { try $0.stop(at: Date()) } }
+            else if let project { try app.commit { try $0.start(project.id, at: Date()) } }
+            else { showingPicker = true }
         } catch { errorMessage = error.localizedDescription }
     }
 }
@@ -204,6 +192,7 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
     private var journalWindow: NSWindow?
     private var floatingTimer: FloatingTimerPanel?
     private var popover: NSPopover?
+    private var timerMenu: TimerMenuPanel?
     private var ticker: Timer?
     private var observations = Set<AnyCancellable>()
     private var ready = false
@@ -216,6 +205,7 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.setAccessibilityIdentifier("Timely status item")
         item.button?.target = self
         item.button?.action = #selector(togglePicker)
         statusItem = item
@@ -249,7 +239,7 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
         guard let route = Quicklink(url: url) else { return }
         switch route {
         case .journal: openJournal()
-        case .start(nil): showPicker()
+        case .start(nil): showProjectSearch()
         case .startRecent:
             guard let id = app.ledger.mostRecentProjectID else {
                 showPicker()
@@ -280,8 +270,9 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
     private func updateStatus(for ledger: Ledger) {
         guard let button = statusItem?.button else { return }
         if let active = ledger.active {
-            button.image = nil
-            let value = elapsedLabel(Date().timeIntervalSince(active.start))
+            button.image = NSImage(systemSymbolName: "stopwatch", accessibilityDescription: nil)
+            button.image?.isTemplate = true
+            let value = elapsedLabel(Date().timeIntervalSince(active.start)) + " · " + (ledger.project(active.projectID)?.name ?? "Project")
             if button.title != value {
                 button.attributedTitle = NSAttributedString(string: value, attributes: [
                     .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
@@ -302,14 +293,30 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
             button.setAccessibilityValue(nil)
             button.toolTip = "Open Timely project picker"
         }
-        if ledger.active != nil { button.imagePosition = .noImage }
+        if ledger.active != nil { button.imagePosition = .imageLeading }
     }
 
     @objc private func togglePicker() {
-        if popover?.isShown == true { popover?.close() } else { showPicker() }
+        if timerMenu?.isVisible == true { timerMenu?.orderOut(nil) }
+        else if popover?.isShown == true { popover?.close() }
+        else { DispatchQueue.main.async { [weak self] in self?.showPicker() } }
     }
 
-    @objc private func openPicker() { showPicker() }
+    @objc private func openPicker() { showProjectSearch() }
+
+    private func showProjectSearch(message: String? = nil) {
+        timerMenu?.orderOut(nil)
+        guard let button = statusItem?.button else { return }
+        popover?.close()
+        let panel = NSPopover()
+        panel.behavior = .transient
+        let model = PickerModel(app: app, message: message)
+        model.dismiss = { [weak panel] in panel?.close() }
+        panel.contentViewController = NSHostingController(rootView: ProjectPicker(model: model, app: app))
+        popover = panel
+        panel.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        panel.contentViewController?.view.window?.makeKey()
+    }
 
     @objc private func toggleTimer() {
         openJournal()
@@ -317,33 +324,67 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
     }
 
     private func showPicker(message: String? = nil) {
-        guard let button = statusItem?.button else { return }
+        if let message { showProjectSearch(message: message); return }
+        guard let button = statusItem?.button, let statusWindow = button.window else { return }
         popover?.close()
-        let panel = NSPopover()
-        panel.behavior = .transient
-        let model = PickerModel(app: app, message: message)
-        model.dismiss = { [weak panel] in panel?.close() }
-        let host = NSHostingController(rootView: ProjectPicker(model: model, app: app) { [weak self] in
+        timerMenu?.orderOut(nil)
+        let panel = TimerMenuPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 352, height: 464),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false
+        )
+        panel.title = "Timer menu"
+        panel.setAccessibilityRole(.window)
+        panel.setAccessibilityLabel("Timer menu")
+        panel.setAccessibilityIdentifier("Timer menu")
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .floating
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
+        panel.contentView = NSHostingView(rootView: MenuBarDashboard(app: app, openDashboard: { [weak self] in
             self?.openJournal()
-        })
-        host.sizingOptions = [.preferredContentSize]
-        panel.contentViewController = host
-        popover = panel
+        }, showFloatingTimer: { [weak self] in
+            self?.timerMenu?.orderOut(nil)
+            self?.showFloatingTimer()
+        }, chooseProject: { [weak self] in
+            self?.showProjectSearch()
+        }).clipShape(RoundedRectangle(cornerRadius: 18)))
+        let anchor = statusWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        let screen = statusWindow.screen?.visibleFrame ?? anchor.insetBy(dx: -400, dy: -600)
+        let x = min(max(anchor.midX - 176, screen.minX + 8), screen.maxX - 360)
+        panel.setFrameOrigin(NSPoint(x: x, y: screen.maxY - 470))
+        timerMenu = panel
         NSApp.activate()
-        panel.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        panel.makeKeyAndOrderFront(nil)
     }
 
     @objc private func openJournal() {
+        timerMenu?.orderOut(nil)
         popover?.close()
         if journalWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: JournalView(model: journal, app: app)))
             window.title = "Timely"
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.isMovableByWindowBackground = true
             window.isReleasedWhenClosed = false
-            window.contentMinSize = NSSize(width: 480, height: 295)
-            window.setContentSize(NSSize(width: 540, height: 370))
+            window.contentMinSize = NSSize(width: 480, height: 520)
+            window.setContentSize(NSSize(width: 1120, height: 800))
             window.center()
             window.setFrameAutosaveName("TimelyJournal")
+            #if DEBUG
+            let environment = ProcessInfo.processInfo.environment
+            if environment["TIMELY_TEST_LEDGER_PATH"] != nil {
+                let width = Double(environment["TIMELY_TEST_WINDOW_WIDTH"] ?? "1120") ?? 1120
+                let height = Double(environment["TIMELY_TEST_WINDOW_HEIGHT"] ?? "800") ?? 800
+                window.setContentSize(NSSize(width: width, height: height))
+                window.center()
+            }
+            #endif
             journalWindow = window
         }
         NSApp.activate()
@@ -361,7 +402,7 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
     private func showFloatingTimer() {
         if floatingTimer == nil {
             let panel = FloatingTimerPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 300, height: 84),
+                contentRect: NSRect(x: 0, y: 0, width: 220, height: 88),
                 styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered, defer: false
             )
@@ -379,7 +420,7 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
             panel.backgroundColor = .clear
             panel.hasShadow = true
             panel.isMovableByWindowBackground = true
-            panel.alphaValue = 0.2
+            panel.alphaValue = 0.25
             panel.contentView = FloatingTimerHostingView(rootView: FloatingTimerView(app: app) { [weak self] in
                 self?.hideFloatingTimer()
             })
@@ -442,6 +483,7 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
         }
     }
 
+    @objc private func overview() { select(.overview) }
     @objc private func byDay() { select(.byDay) }
     @objc private func allTime() { select(.allTime) }
     private func select(_ mode: JournalModel.Mode) { openJournal(); journal.setMode(mode) }
@@ -491,13 +533,14 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
         add(application, "About Timely", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), target: NSApp)
         application.addItem(.separator())
         add(application, "Open Project Picker", #selector(openPicker), "p", target: self)
-        add(application, "Open Journal", #selector(openJournal), "j", target: self)
+        add(application, "Open Dashboard", #selector(openJournal), "d", target: self)
         application.addItem(.separator())
         add(application, "Quit Timely", #selector(NSApplication.terminate(_:)), "q", target: NSApp)
         let file = menu("File")
         add(file, "Import CSV…", #selector(importCSV), target: self)
         add(file, "Export CSV…", #selector(exportCSV), target: self)
         let timerMenu = menu("Timer")
+        add(timerMenu, "Show Timer Menu", #selector(togglePicker), target: self)
         let toggleItem = timerMenu.addItem(withTitle: "Start Timer", action: #selector(toggleTimer), keyEquivalent: "t")
         toggleItem.keyEquivalentModifierMask = [.command, .shift]
         toggleItem.target = self
@@ -512,10 +555,13 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
         add(edit, "Rename Project…", #selector(renameProject), target: self)
         add(edit, "Copy Raycast Quicklink", #selector(copyQuicklink), target: self)
         let view = menu("View")
-        add(view, "Show Floating Timer", #selector(toggleFloatingTimer), target: self)
+        let floatingItem = view.addItem(withTitle: "Show Floating Timer", action: #selector(toggleFloatingTimer), keyEquivalent: "f")
+        floatingItem.target = self
+        floatingItem.keyEquivalentModifierMask = [.command, .shift]
         view.addItem(.separator())
-        add(view, "By Day", #selector(byDay), "1", target: self)
-        add(view, "All Time", #selector(allTime), "2", target: self)
+        add(view, "Overview", #selector(overview), "0", target: self)
+        add(view, "By day", #selector(byDay), "1", target: self)
+        add(view, "By project", #selector(allTime), "2", target: self)
         view.addItem(.separator())
         add(view, "Back", #selector(back), "[", target: self)
         let window = menu("Window")
