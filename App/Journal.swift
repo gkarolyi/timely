@@ -277,7 +277,7 @@ struct JournalView: View {
             }
         }
         .sheet(isPresented: $model.showingSettings) { TimelySettings() }
-        .popover(isPresented: $model.showingPicker) { WindowProjectPicker(app: app) }
+        .sheet(isPresented: $model.showingPicker) { WindowProjectPicker(app: app) }
         .alert("Timer Error", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") { model.errorMessage = nil }
         } message: { Text(model.errorMessage ?? "") }
@@ -294,7 +294,7 @@ struct JournalView: View {
                 .popover(isPresented: $compactNavigation, arrowEdge: .bottom) {
                     JournalSidebar(model: model, app: app, hide: { compactNavigation = false }).frame(width: 208, height: 500)
                 }
-                .padding(.leading, compact ? 12 : 80)
+                .padding(.leading, 80)
             }
             Text(model.mode.rawValue).font(TimelyStyle.font(16, .semibold))
                 .padding(.leading, showsSidebar ? 24 : 0)
@@ -811,7 +811,7 @@ private struct WindowChrome: NSViewRepresentable {
             guard let window = view.window else { return }
             for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
                 guard let button = window.standardWindowButton(kind) else { continue }
-                button.isHidden = compact
+                button.isHidden = false
             }
         }
     }

@@ -59,7 +59,8 @@ private final class FloatingTimerHostingView: NSHostingView<FloatingTimerView> {
 struct FloatingTimerView: View {
     @ObservedObject var app: AppModel
     let hide: () -> Void
-    @State private var showingPicker = false
+    var openDashboard: () -> Void = {}
+    var chooseProject: () -> Void = {}
     @State private var errorMessage: String?
     @AppStorage("timelyAccent") private var accent = "007AFF"
     @AppStorage("timelyAppearance") private var appearance = "System"
@@ -81,8 +82,7 @@ struct FloatingTimerView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay { FloatingTimerDragSurface { showingPicker = true } }
-            .popover(isPresented: $showingPicker) { WindowProjectPicker(app: app) }
+            .overlay { FloatingTimerDragSurface(click: openDashboard) }
             TimerControl(running: app.ledger.active != nil, size: 56) { toggleTimer() }
                 .disabled(app.loadError != nil)
         }
@@ -94,7 +94,7 @@ struct FloatingTimerView: View {
         .tint(TimelyStyle.color(accent))
         .preferredColorScheme(appearance == "System" ? nil : appearance == "Dark" ? .dark : .light)
         .contextMenu {
-            Button("Choose Project") { showingPicker = true }
+            Button("Choose Project", action: chooseProject)
             Button("Hide Floating Timer", action: hide)
         }
         .alert("Timer Error", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
@@ -106,7 +106,7 @@ struct FloatingTimerView: View {
         do {
             if app.ledger.active != nil { try app.commit { try $0.stop(at: Date()) } }
             else if let project { try app.commit { try $0.start(project.id, at: Date()) } }
-            else { showingPicker = true }
+            else { chooseProject() }
         } catch { errorMessage = error.localizedDescription }
     }
 }
@@ -128,7 +128,7 @@ private struct FloatingTimerPicker: View {
     }
 }
 
-/// A click opens the picker; a drag moves the window from anywhere in its display area.
+/// A click opens the dashboard; a drag moves the window from anywhere in its display area.
 private struct FloatingTimerDragSurface: NSViewRepresentable {
     let click: () -> Void
 
@@ -145,7 +145,7 @@ private struct FloatingTimerDragSurface: NSViewRepresentable {
             super.init(frame: .zero)
             setAccessibilityElement(true)
             setAccessibilityRole(.button)
-            setAccessibilityLabel("Choose Floating Timer Project")
+            setAccessibilityLabel("Open Timely Window")
         }
 
         required init?(coder: NSCoder) { nil }
@@ -421,9 +421,14 @@ final class TimelyDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidatio
             panel.hasShadow = true
             panel.isMovableByWindowBackground = true
             panel.alphaValue = 0.25
-            panel.contentView = FloatingTimerHostingView(rootView: FloatingTimerView(app: app) { [weak self] in
+            panel.contentView = FloatingTimerHostingView(rootView: FloatingTimerView(app: app, hide: { [weak self] in
                 self?.hideFloatingTimer()
-            })
+            }, openDashboard: { [weak self] in
+                self?.openJournal()
+            }, chooseProject: { [weak self] in
+                self?.openJournal()
+                self?.journal.showingPicker = true
+            }))
             panel.center()
             if !panel.setFrameUsingName("TimelyFloatingTimer") {
                 if let screen = NSScreen.main {

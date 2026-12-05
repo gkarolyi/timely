@@ -91,6 +91,8 @@ final class TimelyUITests: XCTestCase {
         let (app, file) = try launch(width: 480, height: 760)
         defer { app.terminate(); try? FileManager.default.removeItem(at: file) }
         let window = app.windows["Timely"]
+        XCTAssertTrue(window.buttons[XCUIIdentifierCloseWindow].isHittable)
+        XCTAssertTrue(window.buttons[XCUIIdentifierMinimizeWindow].isHittable)
         try capture(window, "compact-overview")
         window.buttons["Show sidebar"].click()
         app.buttons["By day"].click()
@@ -110,6 +112,8 @@ final class TimelyUITests: XCTestCase {
         window.buttons["Start Timer"].click()
         let search = app.searchFields["Find or create a project"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(window.frame.contains(search.frame))
+        try capture(window, "project-picker")
         search.typeText("UI Test Project\n")
         XCTAssertTrue(window.buttons["Stop Timer"].waitForExistence(timeout: 5))
         window.buttons["Edit description"].click()
@@ -164,6 +168,10 @@ final class TimelyUITests: XCTestCase {
             app.menuItems["Show Floating Timer"].click()
         }
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        app.windows["Timely"].buttons[XCUIIdentifierCloseWindow].click()
+        XCTAssertFalse(app.windows["Timely"].exists)
+        panel.buttons["Open Timely Window"].click()
+        XCTAssertTrue(app.windows["Timely"].waitForExistence(timeout: 5))
         panel.buttons["Stop Timer"].hover()
         try capture(panel, "floating-hover")
         app.windows["Timely"].buttons["Search"].hover()
