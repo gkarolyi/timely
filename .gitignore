@@ -1,4 +1,13 @@
 .DS_Store
+node_modules/
+.electrobun/
+.hutch/
+build/
+artifacts/
+dist/
+test-results/
+playwright-report/
+# Generated files that may already exist when switching from the Swift branch.
 .build/
 .swiftpm/
 DerivedData/

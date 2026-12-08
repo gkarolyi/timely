@@ -1,0 +1,28 @@
+{
+  "name": "timely",
+  "type": "module",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "scripts": {
+    "dev": "electrobun dev --watch",
+    "build": "electrobun build --env=dev",
+    "preview": "bun --hot scripts/preview.ts",
+    "test": "bun test tests/unit",
+    "test:ui": "bun run --bun playwright test",
+    "test:visual": "bun run --bun playwright test --project=visual",
+    "capture": "bun scripts/capture.ts",
+    "typecheck": "bun run --bun tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "chrono-node": "^2.10.3",
+    "csv-parse": "^7.0.3",
+    "electrobun": "2.0.8",
+    "preact": "^11.3.0",
+    "unicode-case-folding": "^2.1.0"
+  }
+}
