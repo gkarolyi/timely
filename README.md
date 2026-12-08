@@ -63,7 +63,7 @@ bun run capture --out artifacts/before
 
 | Command | Coverage |
 | --- | --- |
-| `bun run test` | Tracking, disk compatibility and rollback, accounting, CSV, dates, and Quicklinks |
+| `bun test` (or `bun run test`) | Tracking, disk compatibility and rollback, accounting, CSV, dates, and Quicklinks |
 | `bun run test:ui --project=chromium --project=webkit` | Headless workflows, including keyboard interaction, edits, search, preferences, timer surfaces, and CSV |
 | `bun run test:visual` | Screenshot comparisons against the macOS Chromium baselines |
 | `bun run test:visual -g project-picker --update-snapshots` | Update an intentional visual change; inspect the new image before committing |
