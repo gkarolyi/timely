@@ -72,3 +72,5 @@ bun run capture --out artifacts/before
 Use `bun run test:ui` to run all projects together on macOS. On other platforms, the workflow projects and `capture` work without the macOS snapshot baselines; run the workflow projects explicitly. Tests start their own loopback server, set the browser locale and timezone, and retain traces, screenshots, and diffs on failure. Open a trace with `bunx playwright show-trace <path-to-trace.zip>` or the HTML report with `bunx playwright show-report`.
 
 Playwright covers the web content, including the menu and floating timer views. OS-level behavior such as launching from the status item, native file dialogs, and Launch Services registration belongs to the Electrobun shell.
+
+See [Design directions](Design/Prototypes/README.md) for the three UI prototypes and their screenshots.

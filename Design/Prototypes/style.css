@@ -1,0 +1,171 @@
+:root {
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-rendering: optimizeLegibility;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, select { font: inherit; color: inherit; cursor: pointer; }
+button { border: 0; background: none; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 34px; line-height: 1.13; letter-spacing: -.06em; }
+h2 { font-size: 18px; letter-spacing: -.035em; }
+small { display: block; color: var(--muted); }
+.window { min-height: 100vh; color: var(--text); background: var(--base); }
+.window header { display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 680; letter-spacing: -.025em; }
+.brand svg { color: var(--accent); }
+.meta { color: var(--muted); font-size: 12px; font-weight: 530; }
+.tabs { display: flex; gap: 4px; align-items: center; }
+.tabs button { padding: 7px 12px; font-size: 13px; color: var(--muted); border-radius: 6px; white-space: nowrap; }
+.tabs button[aria-pressed="true"] { color: var(--text); font-weight: 650; background: var(--selected); }
+.tabs button:hover { color: var(--text); }
+.timer { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.signal { color: var(--muted); font-size: 11px; font-weight: 680; display: flex; align-items: center; gap: 7px; }
+.status-dot, .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; }
+.status-dot { background: var(--muted); }
+.status-dot.running { background: var(--accent); }
+.project-select { position: relative; display: inline-block; max-width: 100%; }
+.project-select::after {
+  content: ""; display: block; width: 5px; height: 5px; border: solid var(--muted);
+  border-width: 0 1px 1px 0; transform: rotate(45deg); position: absolute; right: 6px; top: calc(50% - 4px); pointer-events: none;
+}
+.timer select {
+  display: block; appearance: none; background: transparent; border: 0;
+  font-weight: 690; letter-spacing: -.035em; padding: 3px 19px 3px 0; max-width: 100%;
+}
+.timer-controls { display: flex; align-items: center; gap: 17px; }
+.elapsed, .duration, .session-time, .week-totals, .week-summary strong, .journal-total strong, .project-list strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.elapsed { font-size: 33px; font-weight: 510; letter-spacing: -.055em; }
+.timer-button {
+  border-radius: 7px; font-size: 13px; font-weight: 660; padding: 9px 13px;
+  background: var(--button); color: var(--button-text); display: flex; align-items: center; gap: 7px; white-space: nowrap;
+}
+.timer-button span { font-size: 9px; }
+.timer-button:hover { filter: brightness(1.13); }
+.date-controls { display: flex; gap: 4px; }
+.date-controls button {
+  width: 31px; height: 31px; border: 1px solid var(--line); border-radius: 7px;
+  display: grid; place-content: center; color: var(--muted); font-size: 19px; line-height: 1;
+}
+.date-controls button:hover { color: var(--text); background: var(--selected); }
+.sessions { list-style: none; margin: 0; padding: 0; }
+.sessions li {
+  display: grid; align-items: center; grid-template-columns: 7px minmax(0, 1fr) minmax(97px, auto) 62px; column-gap: 12px;
+  border-bottom: 1px solid var(--line); min-height: 60px;
+}
+.session-name { min-width: 0; }
+.session-name strong { font-size: 13px; font-weight: 650; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-name small { font-size: 11px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-time { color: var(--muted); font-size: 12px; }
+.duration { justify-self: end; font-size: 12px; font-weight: 650; }
+.empty { color: var(--muted); padding: 18px 0; }
+.project-list { display: grid; align-content: start; }
+.project-list button {
+  display: grid; align-items: center; grid-template-columns: 7px 1fr auto; gap: 9px;
+  min-height: 42px; text-align: left; padding: 6px 8px; border-radius: 6px; font-size: 12px;
+}
+.project-list button[aria-pressed="true"], .project-list button:hover { background: var(--selected); }
+.project-list strong { font-weight: 640; }
+.compact-heading { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.compact-heading > span { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.journal {
+  --base: #faf9f5; --text: #262c28; --muted: #57635a; --accent: #307750;
+  --line: #dedfd5; --selected: #e8ebe3; --button: #264a38; --button-text: #fff;
+}
+.journal header { padding: 0 35px; height: 57px; border-bottom: 1px solid var(--line); }
+.journal main { width: min(770px, 100% - 56px); margin: 28px auto 0; padding-bottom: 35px; }
+.journal .timer { background: #efefe8; border: 1px solid #e6e8dc; border-radius: 11px; padding: 13px 17px; }
+.journal .timer select { font-size: 18px; }
+.title-block { display: flex; align-items: flex-end; gap: 14px; margin: 40px 0 17px; }
+.title-block h1 { font: 45px/.98 Georgia, "Times New Roman", serif; letter-spacing: -.055em; margin: 5px 0 0; }
+.journal-total { margin-left: auto; text-align: right; line-height: 1.25; }
+.journal-total strong { font-size: 22px; font-weight: 580; letter-spacing: -.035em; }
+.journal-total small { font-size: 11px; }
+.journal .table-label {
+  display: grid; grid-template-columns: minmax(0, 1fr) 97px 62px; gap: 12px; padding: 8px 0;
+  border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 650;
+}
+.table-label span:last-child { justify-self: end; }
+.journal .sessions li { grid-template-columns: 7px minmax(0, 1fr) 97px 62px; }
+.journal-projects { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 25px; padding-top: 9px; border-top: 1px solid var(--line); }
+.journal-projects .sessions li { grid-template-columns: 7px minmax(0, 1fr) minmax(132px, auto) 49px; gap: 8px; }
+
+.focus {
+  --base: #181b22; --text: #f2f3f7; --muted: #a7afbe; --accent: #a7dbc2;
+  --line: #343944; --selected: #2c313d; --button: #d0eadc; --button-text: #192923;
+  max-width: 560px; margin: auto; border-inline: 1px solid #252932;
+}
+body:has(.focus) { background: #101319; }
+.focus header { height: 52px; padding: 0 19px; }
+.focus .header-hint { color: var(--muted); font-size: 11px; }
+.focus .timer {
+  margin: 0 14px; min-height: 226px; flex-direction: column; justify-content: center; align-items: stretch;
+  text-align: center; padding: 20px 14px; border: 1px solid #373e48; border-radius: 13px;
+  background: radial-gradient(ellipse at top, #353e49 0%, #262a34 66%);
+}
+.focus .signal { justify-content: center; color: #bee2d0; }
+.focus .status-dot.running { box-shadow: 0 0 0 3px #a7dbc230; }
+.focus .timer select { font-size: 21px; padding-bottom: 2px; }
+.focus .timer p { color: var(--muted); font-size: 12px; }
+.focus .timer-controls { flex-direction: column; gap: 6px; }
+.focus .elapsed { font-size: 54px; font-weight: 400; line-height: 1.12; }
+.focus .timer-button { border-radius: 20px; min-width: 86px; justify-content: center; }
+.focus main { padding: 19px 20px 20px; }
+.focus h1 { font-size: 19px; letter-spacing: -.025em; }
+.history-head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 9px; border-bottom: 1px solid var(--line); }
+.focus .compact-heading { margin-top: 7px; gap: 8px; }
+.focus .compact-heading h2 { font-size: 13px; }
+.focus .date-controls button { width: 24px; height: 24px; font-size: 15px; }
+.focus .sessions li { min-height: 50px; gap: 8px; grid-template-columns: 7px minmax(0, 1fr) auto 55px; }
+.focus .project-list { padding-top: 4px; }
+.focus .project-list button { min-height: 31px; }
+
+.week {
+  --base: #f7f8fc; --text: #252840; --muted: #596078; --accent: #5d54c4;
+  --line: #dfe2ed; --selected: #eae9f8; --button: #5149aa; --button-text: #fff;
+}
+.week header { height: 51px; padding: 0 27px; background: #fff; border-bottom: 1px solid var(--line); }
+.week .timer { background: #fff; padding: 7px 27px; border-bottom: 1px solid var(--line); }
+.week .timer-info { display: flex; align-items: center; gap: 11px; }
+.week .signal { padding: 4px 8px; border-radius: 20px; color: #4c4596; background: #eeedfa; white-space: nowrap; }
+.week .timer select { font-size: 15px; }
+.week .elapsed { font-size: 23px; }
+.week .timer-controls { gap: 12px; }
+.week .timer-button { padding: 6px 11px; }
+.week main { width: min(860px, 100% - 52px); padding: 23px 0 25px; margin: auto; }
+.week-head { display: flex; align-items: end; gap: 12px; margin-bottom: 12px; }
+.week-head h1 { margin-top: 3px; }
+.week-summary { margin-left: auto; text-align: right; line-height: 1.2; }
+.week-summary strong { font-size: 21px; letter-spacing: -.045em; }
+.week-summary small { font-size: 10px; }
+.week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; margin-bottom: 16px; }
+.week-days button { text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 10px; min-width: 0; }
+.week-days button[aria-pressed="true"], .week-days button:hover { border-color: #8b83d4; background: #f0eefc; }
+.week-days strong { font-size: 20px; line-height: 1.16; font-weight: 650; }
+.weekday, .week-totals { color: var(--muted); display: block; font-size: 10px; }
+.week-totals { margin-top: 3px; font-weight: 620; }
+.activity-track { height: 3px; background: #edeef6; border-radius: 9px; display: block; margin-top: 7px; }
+.activity-track span { height: 100%; background: #8d82da; border-radius: 9px; display: block; }
+.week-history { display: grid; grid-template-columns: minmax(0, 1fr) minmax(188px, 29%); gap: 10px; }
+.week-history > section, .week-history > aside { min-width: 0; padding: 12px; border: 1px solid var(--line); background: #fff; border-radius: 9px; }
+.week-history .compact-heading { border-bottom: 1px solid var(--line); }
+.week-history .sessions li { min-height: 54px; grid-template-columns: 7px minmax(0, 1fr) auto 58px; gap: 8px; }
+.week-history .sessions li:last-child { border: 0; }
+.week-history aside .project-list { margin: 6px -5px 0; }
+.week-history aside .project-list button { min-height: 37px; }
+@media (max-width: 600px) {
+  .journal main, .week main { width: calc(100% - 28px); }
+  .journal header, .week header, .week .timer { padding-inline: 14px; }
+  .journal-projects, .week-history { grid-template-columns: 1fr; }
+  .journal-projects .project-list { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+  .week-days { gap: 3px; }
+  .week-days button { padding: 5px; }
+  .week .timer-info { display: block; }
+  .week .signal { padding: 2px 5px; }
+}
